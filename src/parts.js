@@ -39,6 +39,11 @@ function renderPart(p, env) {
       if (p.tap && live) box.append(h('button', { class: 'im-b', type: 'button', 'aria-label': p.name || '画像', onclick: () => { beep('tap'); env.fire(p.id, 'tap'); } }, el)); else box.append(el);
       break;
     }
+    case 'skin': {
+      const sp = partOf(env.W, p.shop);
+      const draw = () => { const it = sp && sp.type === 'shop' && shopState(sp, live ? env.shop(sp.id) : null).sel, src = it && it.img && env.media(it.img); box.replaceChildren(src ? h('img', { src, class: 'im', draggable: 'false', alt: it.name }) : live ? null : h('div', { class: 'im-none' }, sp ? '品物の絵が出るよ' : 'ショップを選んでね')); };
+      draw(); env.watch(draw); break;
+    }
     case 'button': {
       const b = buttonFace(p, env, p.w, p.h);
       if (live) b.onclick = () => { beep('tap'); env.fire(p.id, 'tap'); };
@@ -217,6 +222,28 @@ const WIDGET = {
       const bar = (l, v, cl) => h('div', { class: 'cp-r' }, h('div', { class: 'cp-l' }, h('span', { 'data-fit': '14,8' }, l), h('b', null, (a % 1 || b % 1 ? v.toFixed(2) : v) + p.unit)), h('div', { class: 'cp-b' }, h('i', { style: `width:${v / mx * 100}%;background:${cl}` })));
       w.append(h('div', { class: 'cp-h', 'data-fit': '20,10' }, head), bar(p.la, a, okColor(p.color, '#e07a00')), bar(p.lb, b, '#58677d'), h('div', { class: 'cp-n', 'data-fit': '12,8' }, (p.low ? '数字が小さいほどよい記録です。' : '') + (p.note || '') + (env.live ? '' : '（表示は見本）')));
       fitAll(w);
+    };
+    draw(); env.watch(draw);
+  },
+  /* ---- ショップ：ポイントと交換して、使うものを選ぶ ---- */
+  shop(p, env, w, H) {
+    let pg = 0, sure = null; const v = varOf(env.W, p.v), row = Math.max(1, Math.floor((H - 24 - 36 - 48) / 150)), per = row * 2;
+    const draw = () => {
+      const n = Math.max(1, Math.ceil(p.items.length / per)); pg = clamp(pg, 0, n - 1); const raw = env.live ? env.shop(p.id) : null, st = shopState(p, raw), have = v ? num(env.getVar(v.id)) : 0;
+      const act = it => {
+        if (st.own.includes(it.id)) { if (st.sel === it) return; beep('ok'); sure = null; env.setShop(p.id, { own: (raw && raw.own) || [], sel: it.id }); env.fire(p.id, 'use'); return; }
+        if (!v || have < it.price) { beep('ng'); return; }
+        if (sure !== it.id) { beep('tap'); sure = it.id; draw(); return; } // まちがえて交換しないように、2回押してもらう
+        sure = null; env.setVar(v.id, round1(have - it.price)); env.setShop(p.id, { own: [...((raw && raw.own) || []), it.id], sel: it.id }); beep('fan'); env.fire(p.id, 'buy');
+      };
+      w.replaceChildren(h('div', { class: 'sp-h', 'data-fit': '17,9' }, v ? `${v.name}：${have}` : 'ポイントを選んでね'),
+        h('div', { class: 'sp-g' }, p.items.slice(pg * per, pg * per + per).map(it => {
+          const own = st.own.includes(it.id), on = st.sel === it, src = it.img && env.media(it.img), low = !own && have < it.price;
+          return h('div', { class: 'sp-c' + (on ? ' on' : '') }, h('div', { class: 'sp-i' }, src ? h('img', { src, alt: '', draggable: 'false', class: own ? '' : 'yet' }) : h('span', null, '？')), h('div', { class: 'sp-n', 'data-fit': '13,8' }, it.name),
+            h('button', { type: 'button', class: 'sp-b' + (on ? ' on' : low ? ' low' : own ? ' own' : ''), 'data-fit': '14,8', onclick: () => act(it) }, on ? '使っています' : own ? 'これを使う' : low ? `あと${round1(it.price - have)}` : sure === it.id ? '本当に交換する' : `${it.price}で交換`));
+        })),
+        n > 1 ? h('div', { class: 'rc-p' }, h('button', { type: 'button', class: 'rc-a' + (pg ? '' : ' hide'), 'aria-label': '前へ', onclick: () => { pg--; sure = null; draw(); } }, '‹'), `${pg + 1} / ${n}`, h('button', { type: 'button', class: 'rc-a' + (pg < n - 1 ? '' : ' hide'), 'aria-label': '次へ', onclick: () => { pg++; sure = null; draw(); } }, '›')) : null);
+      if (w.isConnected) fitAll(w);
     };
     draw(); env.watch(draw);
   },

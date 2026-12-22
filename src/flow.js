@@ -173,6 +173,8 @@ function checkWork(w) {
       if ((p.type === 'input' || p.type === 'check') && !varOf(w, p.v)) add(`${partName(p)}を入れる「はこ」がありません`);
       if (p.type === 'value' && !refOf(w, p.ref)) add('「値を表示」に出すものが決まっていません');
       if (p.type === 'quiz') { if (!p.qs.some(a => a.q)) add('クイズに問題がありません'); else if (p.qs.some(a => a.q && (a.ch.filter(Boolean).length < 2 || !a.ch[a.ans]))) add('クイズに、答えが足りない問題があります'); }
+      if (p.type === 'shop') { if (!varOf(w, p.v)) add('ショップで使うポイントが決まっていません'); if (p.items.some(i => !i.img)) add('ショップに、絵のない品物があります'); }
+      if (p.type === 'skin' && !(partOf(w, p.shop) || {}).items) add('「着せかえの絵」に使うショップが決まっていません');
       if (p.type === 'timer' && p.mode === 'up' && p.into) { const [a, b] = p.into.split(':'), r = partOf(w, a); if (!(r && r.items.some(i => i.id === b && i.type === 'diff'))) add('タイマーの記録を入れる所がありません'); }
       if (p.type === 'graph' && !(partOf(w, p.rec) && partOf(w, p.rec).items.some(i => i.id === p.item))) add('グラフにする記録が決まっていません');
       if (p.type === 'compare' && (!varOf(w, p.v) || (p.mode === 'table' && !varOf(w, p.rv)))) add('「くらべる」に使う「はこ」が決まっていません');

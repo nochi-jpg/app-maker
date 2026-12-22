@@ -1,8 +1,8 @@
 /* ===== ページを作る画面 ===== */
 const M = { W: null, media: {}, tab: 'page', page: null, sel: null, left: 'pages', pgI: 0, lyI: 0, ptab: 0, undo: [], redo: [], clip: null, dirty: false };
-const PART_NAME = { text: '文字', image: '画像', button: 'ボタン', shape: '図形', input: '入力らん', check: 'チェック', value: '値の表示', quiz: 'クイズ', story: 'お話', timer: 'タイマー', record: '記録', graph: 'グラフ', compare: 'くらべる', diag: 'しんだん' };
+const PART_NAME = { text: '文字', image: '画像', button: 'ボタン', shape: '図形', input: '入力らん', check: 'チェック', value: '値の表示', quiz: 'クイズ', story: 'お話', timer: 'タイマー', record: '記録', graph: 'グラフ', compare: 'くらべる', diag: 'しんだん', shop: 'ショップ', skin: '着せかえの絵' };
 const partName = p => { const t = { text: p.text, button: p.text, check: p.text, input: p.label, image: p.name }[p.type]; return PART_NAME[p.type] + (t ? '：' + t.replace(/\n/g, ' ').slice(0, 8) : ''); };
-const WIDGETS = [['quiz', 'クイズ', '問題を出して、正解の数をかぞえる', 'ox'], ['story', 'お話', '絵と文でお話を進める。最後に選べる', 'book'], ['timer', 'タイマー', '時間をはかる。0になったら動かせる', 'clock'], ['record', '記録', '毎日の記録をつける。日ごとに残る', 'pencil'], ['graph', 'グラフ', '記録の変化をグラフで見せる', 'up'], ['compare', 'くらべる', '入力した数字を平均などとくらべる', 'sliders'], ['diag', 'しんだん', '質問に答えると結果が出る', 'star']];
+const WIDGETS = [['quiz', 'クイズ', '問題を出して、正解の数をかぞえる', 'ox'], ['story', 'お話', '絵と文でお話を進める。最後に選べる', 'book'], ['timer', 'タイマー', '時間をはかる。0になったら動かせる', 'clock'], ['record', '記録', '毎日の記録をつける。日ごとに残る', 'pencil'], ['graph', 'グラフ', '記録の変化をグラフで見せる', 'up'], ['compare', 'くらべる', '入力した数字を平均などとくらべる', 'sliders'], ['diag', 'しんだん', '質問に答えると結果が出る', 'star'], ['shop', 'ショップ', 'ポイントと交換して、絵を手に入れる', 'tag']];
 const COLORS = [['青', '#1f5fd0'], ['緑', '#0f766e'], ['黄', '#ffd54a'], ['赤', '#c2333a'], ['紫', '#6d4bc3'], ['オレンジ', '#e07a00'], ['黒', '#17233a'], ['白', '#ffffff']];
 
 /* ---- 変更・元にもどす・自動保存 ---- */
@@ -13,9 +13,9 @@ function mut(fn, key) {
   if (!(key && key === mutKey && now - mutT < 1500)) { M.undo.push(before); if (M.undo.length > 60) M.undo.shift(); }
   M.redo = []; mutKey = key || ''; mutT = now; later();
 }
-function later() { M.dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 700); drawHead(); }
+function later() { if (M.tut) return drawHead(); M.dirty = true; clearTimeout(saveT); saveT = setTimeout(saveNow, 700); drawHead(); }
 async function saveNow(tell) {
-  clearTimeout(saveT); if (!M.W || !M.dirty && !tell) return true;
+  clearTimeout(saveT); if (M.tut) { M.dirty = false; return true; } if (!M.W || !M.dirty && !tell) return true;
   M.W.updated = Date.now(); M.W.media = M.W.media.filter(m => M.media[m.id]);
   try { await dbPut({ id: M.W.id, work: clone(M.W), media: Object.assign({}, M.media) }); M.dirty = false; if (tell) toast('保存しました'); drawHead(); return true; }
   catch (e) { toast('保存できませんでした。「書き出す」でファイルに残してください', 5000); return false; }
@@ -24,7 +24,7 @@ function step(a, b) { if (!M[a].length) return; M[b].push(JSON.stringify(M.W)); 
 const undo = () => step('undo', 'redo'), redo = () => step('redo', 'undo');
 const curPage = () => pageOf(M.W, M.page);
 const selPart = () => { const g = curPage(); return g && g.parts.find(p => p.id === M.sel); };
-const edEnv = () => ({ live: false, W: M.W, media: id => M.media[id], get: k => { const r = refOf(M.W, k); return !r ? '？' : k.startsWith('var:') ? varOf(M.W, k.slice(4)).init : r.type === 'num' ? 3 : r.type === 'bool' ? true : r.label; }, getVar: id => { const v = varOf(M.W, id); return v ? v.init : ''; }, setVar() {}, rec: () => null, today: () => dkey(new Date()), now: () => Date.now(), timer: () => null, setTimer() {}, intoRec() {}, fire() {}, linked: () => false, setRes() {}, watch() {} });
+const edEnv = () => ({ live: false, W: M.W, media: id => M.media[id], get: k => { const r = refOf(M.W, k); return !r ? '？' : k.startsWith('var:') ? varOf(M.W, k.slice(4)).init : r.type === 'num' ? 3 : r.type === 'bool' ? true : r.label; }, getVar: id => { const v = varOf(M.W, id); return v ? v.init : ''; }, setVar() {}, rec: () => null, today: () => dkey(new Date()), shop: () => null, setShop() {}, now: () => Date.now(), timer: () => null, setTimer() {}, intoRec() {}, fire() {}, linked: () => false, setRes() {}, watch() {} });
 
 /* ---- 画面の外わく ---- */
 function drawHead() {
@@ -138,11 +138,12 @@ function phoneDown(e) {
   const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (moved) { if (p.type === 'text') { autoH(p); keepIn(p); redrawPart(p); } pushUndo(before); drawOverlay(); drawProps(); } else if (pickAfter) { M.sel = pickAfter; M.ptab = 0; if (M.left === 'layer') drawLeft(); drawOverlay(); drawProps(); } };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
-const ratio = p => p.type === 'text' || p.type === 'image' || (p.type === 'button' && p.mode === 'image') || (p.type === 'shape' && p.shape === 'circle') || !!WIDGET_MIN[p.type];
+const ratio = p => p.type === 'text' || p.type === 'image' || p.type === 'skin' || (p.type === 'button' && p.mode === 'image') || (p.type === 'shape' && p.shape === 'circle') || !!WIDGET_MIN[p.type];
 function addPart(p, at) {
   const g = curPage(); if (g.parts.length >= 40) return toast('1ページに置ける部品は40こまでです');
   if (!at) { p.x = (PW - p.w) / 2; const hit = y => g.parts.some(o => p.x < o.x + o.w && o.x < p.x + p.w && y < o.y + o.h && o.y < y + p.h); p.y = Math.min(80, PB - p.h); for (let y = 80; y <= PB - p.h; y += 6) if (!hit(y)) { p.y = y; break; } for (let i = 0; i < 12 && g.parts.some(o => Math.abs(o.x - p.x) < 6 && Math.abs(o.y - p.y) < 6); i++) { p.x += 12; p.y += 16; } }
   mut(() => { if (p.type === 'text') autoH(p); keepIn(p); if ((p.type === 'input' || p.type === 'check') && !p.v) { const v = newVar(p.type === 'check' ? 'チェック' : '入力', p.type === 'check' ? 'bool' : 'num'); if (p.type === 'check') v.keep = true; M.W.vars.push(v); p.v = v.id; } g.parts.push(p); });
+  if (p.type === 'skin' && !p.shop) { const s = M.W.pages.flatMap(x => x.parts).find(x => x.type === 'shop'); if (s) p.shop = s.id; }
   M.sel = p.id; M.ptab = 0; drawTab();
 }
 function delPart(p) { mut(() => { const g = curPage(); g.parts = g.parts.filter(x => x !== p); for (const k in M.W.links) if (k.startsWith(`${g.id}|${p.id}:`)) delete M.W.links[k]; }); M.sel = null; drawTab(); }
@@ -178,4 +179,4 @@ function addPageDialog(flow, key, q) {
     mut(() => { M.W.pages.push(g); if (key) M.W.links[key] = g.id; }); M.page = g.id; M.sel = null; M.pgI = 99; if (flow) F.sel = g.id; drawTab();
   }), h('div', { class: 'dlg-b' }, btn('x', 'やめる', () => closeModal(m)))));
 }
-function widgetDialog() { let m; m = openModal(h('div', { class: 'dlg wide' }, h('div', { class: 'dlg-t' }, 'このページに置くしくみ'), cards(WIDGETS, k => { closeModal(m); addPart(newPart(k)); }), h('div', { class: 'dlg-b' }, btn('x', 'やめる', () => closeModal(m))))); }
+function widgetDialog() { let m; m = openModal(h('div', { class: 'dlg wide' }, h('div', { class: 'dlg-t' }, 'このページに置くしくみ'), cards([...WIDGETS, ['skin', '着せかえの絵', 'ショップで選んだ絵を、ここに出す', 'user']], k => { closeModal(m); addPart(newPart(k)); }), h('div', { class: 'dlg-b' }, btn('x', 'やめる', () => closeModal(m))))); }

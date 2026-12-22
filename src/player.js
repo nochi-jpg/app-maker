@@ -2,7 +2,7 @@
 (() => {
   const D = window.APP_DATA, W = fixWork(D.work, D.version), MED = D.media || {}, TEST = !!D.test;
   const KEY = 'appmaker:' + W.id;
-  let S = { vars: {}, recs: {}, limits: {}, timers: {} }, res = {}, vis = {}, hist = [], cur = null, watchers = [], canSave = true, off = 0, opens = 0;
+  let S = { vars: {}, recs: {}, limits: {}, timers: {}, shop: {} }, res = {}, vis = {}, hist = [], cur = null, watchers = [], canSave = true, off = 0, opens = 0;
   const now = () => Date.now() + off, today = () => dkey(new Date(now()));
   const log = (kind, name) => { if (TEST) parent.postMessage({ am: 1, t: 'log', kind, name }, '*'); };
   const tell = () => { if (TEST) parent.postMessage({ am: 1, t: 'vars', page: cur && cur.id, day: today(), vars: W.vars.map(v => [v.name, getVar(v.id)]) }, '*'); };
@@ -14,6 +14,7 @@
   /* 残すと決めたものだけを保存する */
   function snapshot() {
     const o = { vars: {}, recs: {}, limits: S.limits, timers: {} };
+    o.shop = {}; for (const g of W.pages) for (const p of g.parts) if (p.type === 'shop' && S.shop[p.id]) o.shop[p.id] = S.shop[p.id];
     for (const g of W.pages) for (const p of g.parts) if (p.type === 'timer' && p.clock && S.timers[p.id]) o.timers[p.id] = S.timers[p.id];
     for (const v of W.vars) if (v.keep && S.vars[v.id] !== undefined) o.vars[v.id] = S.vars[v.id];
     for (const g of W.pages) for (const p of g.parts) if (p.type === 'record' && p.keep && S.recs[p.id]) o.recs[p.id] = S.recs[p.id];
@@ -31,6 +32,8 @@
     if (k === 'var') return getVar(a);
     if (k === 'streak') return streak(a);
     if (k === 'days') return Object.keys(S.recs[a] || {}).length;
+    if (k === 'own') return !!p && shopState(p, S.shop[a]).own.includes(b);
+    if (k === 'shop') { const s = p && shopState(p, S.shop[a]).sel; return s ? s.name : ''; }
     if (k === 'hour') return new Date(now()).getHours();
     if (k === 'dow') return '日月火水木金土'[new Date(...today().split('-').map((v, i) => i === 1 ? v - 1 : +v)).getDay()];
     if ((k === 'rec' || k === 'avg') && p) {
@@ -75,6 +78,7 @@
   const env = {
     live: true, W, media: id => MED[id], get, getVar, setVar, linked, today, rec: id => S.recs[id],
     saveRec(id, day, row) { (S.recs[id] = S.recs[id] || {})[day] = Object.assign({}, row); save(); changed(); },
+    shop: id => S.shop[id], setShop(id, s) { S.shop[id] = s; save(); changed(); },
     now, timer: id => S.timers[id], setTimer(id, t) { S.timers[id] = t; save(); },
     /* 計った時間を、記録の「時間の差」の始まりと終わりに入れる */
     intoRec(key, t, sec) {
@@ -109,7 +113,7 @@
   function restore(t) {
     let o; try { o = dec(t); } catch (e) { toast('このコードは読みこめません'); return false; }
     if (!o || o.app !== W.id || !o.s || typeof o.s !== 'object') { toast('このアプリのコードではありません'); return false; }
-    S = { vars: o.s.vars || {}, recs: o.s.recs || {}, limits: o.s.limits || {}, timers: o.s.timers || {} }; save(); go(W.start); toast('記録を読みこみました'); return true;
+    S = { vars: o.s.vars || {}, recs: o.s.recs || {}, limits: o.s.limits || {}, timers: o.s.timers || {}, shop: o.s.shop || {} }; save(); go(W.start); toast('記録を読みこみました'); return true;
   }
   function about() {
     const keep = keepsData(W), B = (t, f, c = '') => h('button', { class: 'md-k ' + c, type: 'button', onclick: f }, t);
@@ -121,7 +125,7 @@
       keep && !canSave ? h('div', { class: 'md-p warn' }, 'この端末では記録を残せません。閉じる前に、ひかえをコピーしてください。') : null,
       keep ? [h('div', { class: 'md-p' }, '記録のひかえ（自分の記録が入っています。人に渡さないでね）'), ta,
         h('div', { class: 'md-r' }, B('コピーする', async () => { ta.value = code(); ta.select(); let ok = false; try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (e) { try { ok = document.execCommand('copy'); } catch (e2) {} } toast(ok ? 'コピーしました。メモなどに貼ってね' : '上の文字を全部選んでコピーしてね'); }), B('読みこむ', () => { if (!ta.value.trim()) return toast('コードを貼ってね'); if (restore(ta.value)) m.remove(); }, 'sub')),
-        h('div', { class: 'md-r' }, B('この端末の記録を消す', e => { const b = e.currentTarget; if (b.dataset.ok) { S = { vars: {}, recs: {}, limits: {}, timers: {} }; try { localStorage.removeItem(KEY); } catch (x) {} m.remove(); go(W.start); toast('記録を消しました'); } else { b.dataset.ok = 1; b.textContent = 'もう一度押すと、全部消えます'; } }, 'del'))] : null,
+        h('div', { class: 'md-r' }, B('この端末の記録を消す', e => { const b = e.currentTarget; if (b.dataset.ok) { S = { vars: {}, recs: {}, limits: {}, timers: {}, shop: {} }; try { localStorage.removeItem(KEY); } catch (x) {} m.remove(); go(W.start); toast('記録を消しました'); } else { b.dataset.ok = 1; b.textContent = 'もう一度押すと、全部消えます'; } }, 'del'))] : null,
       B('とじる', () => m.remove(), 'sub')));
   }
   st.append(h('div', { id: 'scr' }), h('button', { id: 'pv', type: 'button', onclick: about }, h('span', { 'data-fit': '11,8' }, privacyText(W)), h('u', null, keepsData(W) ? 'このアプリについて・記録のひかえ' : 'このアプリについて')));

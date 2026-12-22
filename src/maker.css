@@ -86,3 +86,13 @@ button,input,select,textarea{font-family:inherit;color:inherit}h1,p{margin:0}
 .tt-r{flex:1;min-width:0;background:#fff;border-radius:22px;border:1px solid #cfd9e6;padding:22px;display:flex;flex-direction:column;gap:12px}.tt-h{font-size:18px;font-weight:700}.wks{flex:1;display:flex;flex-direction:column;gap:10px}.wk{height:114px;border:2px solid #d3dbe6;border-radius:14px;display:flex;align-items:center;padding-right:12px}.wk:hover{border-color:#1f5fd0}.wk-m{flex:1;min-width:0;height:100%;border:0;background:none;display:flex;align-items:center;gap:16px;text-align:left;cursor:pointer;padding:0 12px}.wk-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}.wk-t b{white-space:nowrap;overflow:hidden}.wk-t i{font-style:normal;font-size:13px;color:#44546f}.wk-b{display:flex;flex-direction:column;gap:8px}.wk-b .btn{width:96px}
 .th{width:56px;height:94px;flex:none;border:2px solid #17233a;border-radius:7px;overflow:hidden;position:relative}.th-c{position:absolute;left:0;top:0;width:360px;height:604px;transform:scale(.1445);transform-origin:0 0;pointer-events:none}
 #toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);max-width:760px;padding:13px 22px;border-radius:12px;background:#17233a;color:#fff;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:90}#toast.show{opacity:1}
+.wk-t em{font-style:normal;font-size:13px;font-weight:700;color:#0f766e}
+#tut{position:absolute;inset:0;z-index:80;pointer-events:none}.tdim{position:absolute;inset:0}
+.tg{fill:none;stroke:#ffb020;stroke-width:5;filter:drop-shadow(0 0 7px #ffb020);animation:tgl 1.1s infinite alternate}.tg.look{stroke:#8fd0ff;stroke-width:4;stroke-dasharray:10 7;filter:none;animation:none}.tline{stroke:#ffb020;stroke-width:4;stroke-dasharray:4 10;stroke-linecap:round}
+@keyframes tgl{from{stroke-opacity:.45}to{stroke-opacity:1}}@media (prefers-reduced-motion:reduce){.tg{animation:none}}
+.tbal{position:absolute;width:330px;background:#fff;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;pointer-events:auto;box-shadow:0 6px 24px rgba(0,0,0,.35)}.tb-n{font-size:13px;font-weight:700;color:#1f5fd0}.tb-m{font-size:16px;font-weight:700;line-height:1.6;word-break:auto-phrase}.tb-c{font-size:30px;font-weight:700;color:#e07a00;text-align:center}.tbal .btn{align-self:flex-end}.tbal .dlg-b .btn{align-self:auto}
+.tq{position:absolute;left:14px;bottom:12px;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.tutting iframe{touch-action:none}
+.sp-big{flex:1;min-height:0;display:flex;justify-content:center}.sp-big img{height:300px;max-width:100%;object-fit:contain}
+/* チュートリアル中：左下の「やめる」に、ほかのボタンが重ならないように上げる */
+.tutting #ed-left{padding-bottom:68px}.tutting .fl-t.b{bottom:68px}.tutting .fl-chk{bottom:122px}

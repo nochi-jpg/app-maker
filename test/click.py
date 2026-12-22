@@ -1,9 +1,8 @@
 """画面を本物の操作で回り、エラー・はみだし・画面切れを調べる（python3 test/click.py）"""
-import asyncio, json, pathlib, sys
+import asyncio, json, os, pathlib, sys, tempfile
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / 'test' / 'out'; OUT.mkdir(exist_ok=True)
-for f in OUT.glob('*'): f.unlink()
+OUT = pathlib.Path(os.environ.get('AM_OUT') or tempfile.mkdtemp(prefix='app-maker-')); OUT.mkdir(parents=True, exist_ok=True)  # 画面写真の場所
 FONT = ROOT / 'test' / 'fonts.css'
 CHECK = r"""(root)=>{const R=document.querySelector(root);if(!R)return ['なし:'+root];const b=R.getBoundingClientRect(),out=[];
 const top=[...document.querySelectorAll('.modal,.md')].pop()||R;
@@ -36,7 +35,7 @@ async def main():
         cx = await b.new_context(viewport={'width': W, 'height': H}, accept_downloads=True); pg = await cx.new_page(); watch(pg, 'maker')
         await pg.goto((ROOT / 'app-maker.html').as_uri()); await shot(pg, 'title')
         # サンプル2つを作る
-        await btn(pg, '新しく作る'); await shot(pg, 'new'); await pg.locator('.stb').nth(1).click(); await btn(pg, '作り始める'); await shot(pg, 'traffic_home')
+        await btn(pg, '新しく作る'); await shot(pg, 'new'); await pg.locator('.stb').nth(2).click(); await btn(pg, '作り始める'); await shot(pg, 'traffic_home')
         for i in range(1, 4): await pg.locator('#ed-left .li').nth(i).click(); await shot(pg, f'traffic_p{i}')
         # 部品を選んで、設定の画面を全部見る
         await pg.locator('#ed-left .li').nth(0).click()
@@ -70,16 +69,17 @@ async def main():
         # しくみを全部のせる
         await btn(pg, '新しく作る'); await btn(pg, '作り始める'); await shot(pg, 'blank'); await btn(pg, 'ページを足す'); await shot(pg, 'addpage'); await btn(pg, 'やめる')
         for t in ['文字', '入力らん', 'チェック', '図形', '値を表示']: await btn(pg, t, scope='.tb'); await shot(pg, 'prop_' + t)
-        for i, t in enumerate(['quiz', 'story', 'timer', 'record', 'graph', 'compare', 'diag']):
+        for i, t in enumerate(['quiz', 'story', 'timer', 'record', 'graph', 'compare', 'diag', 'shop']):
             await btn(pg, 'ページを足す'); await pg.locator('.cd').nth(i + 1).click(); await pg.mouse.click(*await center(pg.locator(f'#ph .pt-{t}'))); await shot(pg, f'w_{t}')
             for j in range(await pg.locator('#ed-right .tp .sg').count()): await pg.locator('#ed-right .tp .sg').nth(j).click(); await shot(pg, f'w_{t}_{j}')
-            if t in ('quiz', 'story', 'record', 'compare', 'diag'):
+            if t in ('quiz', 'story', 'record', 'compare', 'diag', 'shop'):
                 await pg.evaluate("contentDialog(selPart())"); await shot(pg, f'c_{t}')
                 if t == 'compare': await btn(pg, '表からさがす'); await pg.locator('.cx textarea').nth(1).fill('小1\n小2\n小3\n小4\n小5\n小6\n中1\n中2'); await pg.locator('.cx textarea').nth(2).fill('男子\n女子\nほか\n平均'); await pg.keyboard.press('Tab'); await shot(pg, 'c_compare_table')
                 if t == 'diag': await btn(pg, '結果'); await shot(pg, 'c_diag_r')
                 if t == 'record':
                     for ty in ['数字', '選ぶ', '時間の差']: await btn(pg, ty); await shot(pg, 'c_record_' + ty)
                 await btn(pg, 'できた')
+        await btn(pg, 'しくみ'); await shot(pg, 'widgets'); await pg.locator('.cd').nth(8).click(); await shot(pg, 'w_skin')
         await btn(pg, 'つなげる'); await shot(pg, 'flow_all'); await btn(pg, '整列する'); await shot(pg, 'flow_all2')
         await btn(pg, '書き出す'); await shot(pg, 'out_bad')
         await b.close()

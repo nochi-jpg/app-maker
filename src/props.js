@@ -79,6 +79,7 @@ function partProps(p, o) {
       o.push(sec('名前', field(p.name, v => ch(() => { p.name = v; }, 'n', true), { max: 14 })), btn('image', p.media ? '絵を変える' : '絵を選ぶ', async () => { const m = await pickImage(); if (m) ch(() => { p.media = m.id; p.h = p.w * m.h / m.w; if (!p.name) p.name = m.name; }); }, 'dash'),
         sec('押せるようにする', segs([[false, '押せない'], [true, '押せる']], p.tap, v => ch(() => { p.tap = v; if (!v) delete M.W.links[`${curPage().id}|${p.id}:tap`]; }))));
       if (p.tap) moveProps(p, o, 'tap', '押したとき'); break;
+    case 'skin': { const ss = M.W.pages.flatMap(g => g.parts.filter(x => x.type === 'shop').map(x => [x.id, g.name])); o.push(sec('どのショップの絵を出す', select([['', '選んでね'], ...ss], p.shop, v => ch(() => { p.shop = v; }))), h('div', { class: 'nt' }, ss.length ? 'ショップで「これを使う」にした絵が、ここに出ます。0ポイントの品物が、最初の絵になります。' : '先に「ショップ」のページを足してね。')); break; }
     case 'shape': o.push(sec('形', segs([['rect', '四角'], ['round', '角丸'], ['oval', 'だ円'], ['circle', '円']], p.shape, v => ch(() => { p.shape = v; if (v === 'circle') p.w = p.h = Math.min(p.w, p.h, PW); }))), lookC()); break;
     case 'input':
       o.push(sec('せつめい', field(p.label, v => ch(() => { p.label = v; }, 'l', true), { max: 20 })), sec('入力するもの', segs([['num', '数字'], ['text', '言葉'], ['sel', '選ぶ']], p.kind, v => ch(() => { p.kind = v; const x = varOf(M.W, p.v), ty = v === 'num' ? 'num' : 'text'; if (!x || x.type !== ty) { const n = newVar(p.label.slice(0, 10) || '入力', ty); M.W.vars.push(n); p.v = n.id; } }))),
@@ -101,8 +102,9 @@ function partProps(p, o) {
     }
     default: { // 中身を大きな画面で作る部品
       const has = portsOf(p); o.push(tabsP(['中身', '見た目', ...(p.type === 'compare' ? [] : ['動き'])]));
-      if (M.ptab === 0) o.push(btn('pencil', { quiz: '問題を作る', story: 'お話を作る', record: '項目を決める', compare: '中身を決める', diag: 'しんだんを作る' }[p.type], () => contentDialog(p), 'big'), h('div', { class: 'nt' }, { quiz: () => `問題は${p.qs.length}問あります。`, story: () => `場面は${p.scenes.length}つあります。`, record: () => `項目は${p.items.length}こあります。`, compare: () => '入力した「はこ」の数字を、平均などとくらべます。', diag: () => `質問が${p.qs.length}つ、結果が${p.rs.length}つあります。` }[p.type]()),
+      if (M.ptab === 0) o.push(btn('pencil', { quiz: '問題を作る', story: 'お話を作る', record: '項目を決める', compare: '中身を決める', diag: 'しんだんを作る', shop: '品物を決める' }[p.type], () => contentDialog(p), 'big'), h('div', { class: 'nt' }, { quiz: () => `問題は${p.qs.length}問あります。`, story: () => `場面は${p.scenes.length}つあります。`, record: () => `項目は${p.items.length}こあります。`, compare: () => '入力した「はこ」の数字を、平均などとくらべます。', diag: () => `質問が${p.qs.length}つ、結果が${p.rs.length}つあります。`, shop: () => `品物は${p.items.length}こあります。選んだ絵は、「しくみ」の「着せかえの絵」を置いた所に出ます。` }[p.type]()),
         p.type === 'quiz' ? sec('出す順番', segs([[false, '作った順'], [true, 'ばらばら']], p.shuffle, v => ch(() => { p.shuffle = v; }))) : null,
+        p.type === 'shop' ? varSec('使うポイント', p, 'v', ['num'], ['ポイント', 'num']) : null,
         p.type === 'record' ? [sec('アプリを閉じたら', segs([[true, '残す'], [false, '残さない']], p.keep, v => { ch(() => { p.keep = v; }); $('.ph-p').textContent = privacyText(M.W); })), sec('ボタンの文字', field(p.btn, v => ch(() => { p.btn = v; }, 'b', true), { max: 10 }))] : null);
       else if (M.ptab === 1) o.push(lookC());
       else if (p.type === 'diag' && has.length > 3) o.push(h('div', { class: 'nt' }, '結果ごとの行き先は、つなげる画面で決めます。'), btn('branch', 'つなげる画面を開く', () => { M.tab = 'flow'; drawTab(); showNode(curPage().id); }, 'big'));

@@ -1,5 +1,5 @@
 /* ===== メーカー：保存・ファイル・ダイアログ ===== */
-const APP_VER = 'ver1.0';
+const APP_VER = 'ver1.1';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fmtDate = t => { if (!t) return ''; const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 function btn(icon, label, onclick, cls = '', tip) { return h('button', { class: 'btn ' + cls, type: 'button', title: tip || null, 'aria-label': label || tip, onclick }, icon ? ic(icon) : null, label ? h('span', null, label) : null); }
@@ -42,7 +42,7 @@ function dbOpen() {
   return new Promise((res, rej) => { const r = indexedDB.open('appmaker', 1); r.onupgradeneeded = () => { r.result.createObjectStore('works', { keyPath: 'id' }); }; r.onsuccess = () => res(_db = r.result); r.onerror = () => rej(r.error); });
 }
 async function dbReq(mode, fn) { const d = await dbOpen(); return new Promise((res, rej) => { const tx = d.transaction('works', mode), r = fn(tx.objectStore('works')); tx.oncomplete = () => res(r.result); tx.onerror = () => rej(tx.error); }); }
-const dbAll = () => dbReq('readonly', s => s.getAll()), dbGet = id => dbReq('readonly', s => s.get(id)), dbPut = o => dbReq('readwrite', s => s.put(o)), dbDel = id => dbReq('readwrite', s => s.delete(id));
+const dbAll = () => dbReq('readonly', s => s.getAll()), dbGet = id => dbReq('readonly', s => s.get(id)), dbPut = o => dbReq('readwrite', s => s.put(Object.assign(o, { ver: FILE_VER }))), dbDel = id => dbReq('readwrite', s => s.delete(id));
 
 /* ---- 作品 ---- */
 const PAGE_BG = ['#fff9e8', '#ffffff', '#eaf6f4', '#e8f0fe', '#fdeef0', '#f0eafb', '#fff1dc', '#17233a'];

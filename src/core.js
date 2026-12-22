@@ -1,5 +1,5 @@
 /* ===== 共通：メーカーと完成アプリの両方で使う ===== */
-const APP_ID = 'app-maker', FILE_VER = 1;
+const APP_ID = 'app-maker', FILE_VER = 2;
 const PW = 360, PH = 640, PB = 604; // 画面の広さ（下の36は「個人情報」の表示。部品は置けない）
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -65,7 +65,7 @@ function itemNum(p, it, row) {
   if (it.type === 'yn') return v ? 1 : 0;
   return it.type === 'num' ? num(v) : null;
 }
-const hourText = n => { const m = Math.round(n * 60); return Math.floor(m / 60) + '時間' + (m % 60 ? m % 60 + '分' : ''); };
+const hourText = n => { const m = Math.round(n * 60); const H = Math.floor(m / 60); return (H ? H + '時間' : '') + (m % 60 || !H ? m % 60 + '分' : ''); };
 
 /* ---- 作品の中のものを探す ---- */
 const pageOf = (w, id) => w.pages.find(p => p.id === id);
@@ -83,6 +83,7 @@ function listRefs(w) {
         if (it.type === 'num' || it.type === 'diff') out.push({ key: `avg:${p.id}:${it.id}`, label: `${it.name}の7日の平均`, type: 'num' });
       }
     }
+    if (p.type === 'shop') { out.push({ key: 'shop:' + p.id, label: `${g.name}：選んでいるもの`, type: 'text' }); for (const it of p.items) out.push({ key: `own:${p.id}:${it.id}`, label: `「${it.name}」を持っている`, type: 'bool' }); }
     if (p.type === 'timer') out.push({ key: 'timer:' + p.id, label: `${g.name}：計った時間（分）`, type: 'num' });
     if (p.type === 'quiz') out.push({ key: 'quiz:' + p.id, label: `${g.name}：正解の数`, type: 'num' });
     if (p.type === 'diag') out.push({ key: 'diag:' + p.id, label: `${g.name}：しんだん結果`, type: 'text' });
@@ -100,17 +101,18 @@ function portsOf(p) {
     case 'quiz': return [['end', 'クイズが終わる'], ['perfect', '全問正解する']];
     case 'story': { const c = (p.choices || []).filter(Boolean); return c.length ? c.map((t, i) => ['c' + i, '「' + t + '」を選ぶ']) : [['end', 'お話が終わる']]; }
     case 'timer': return [['zero', p.mode === 'up' ? '止める' : '0になる'], ...(p.mode !== 'up' && p.mark > 0 ? [['mark', '残り' + fmtSec(p.mark) + 'になる']] : [])];
+    case 'shop': return [['buy', '交換する'], ['use', '絵を選ぶ']];
     case 'record': return [['save', '記録する']];
     case 'diag': return p.rs.map((r, i) => ['r' + r.id, '結果が「' + (r.name || i + 1) + '」']);
   }
   return [];
 }
 /* 記録やポイントを端末に残すアプリか */
-const keepsData = w => w.vars.some(v => v.keep) || w.pages.some(g => g.parts.some(p => (p.type === 'record' && p.keep) || (p.type === 'timer' && p.clock)));
+const keepsData = w => w.vars.some(v => v.keep) || w.pages.some(g => g.parts.some(p => (p.type === 'record' && p.keep) || (p.type === 'timer' && p.clock) || p.type === 'shop'));
 const privacyText = w => '個人情報は収集されません。' + (keepsData(w) ? '記録はこのブラウザにだけ残ります。' : '入力した内容は保存されません。');
 
 /* ---- 古いファイルを今の形に直す（形を変えたら、ここに変換を足して FILE_VER を上げる） ---- */
-const MIGRATE = { /* 1: w => { …1の形を2の形にする… } */ };
+const MIGRATE = { 1: () => {} /* 2：ショップと着せかえの部品がふえた（1の作品はそのまま使える） */ };
 function fixWork(w, ver) {
   for (let v = ver || 1; v < FILE_VER; v++) if (MIGRATE[v]) MIGRATE[v](w);
   const arr = (o, k) => { if (!Array.isArray(o[k])) o[k] = []; };
@@ -146,19 +148,24 @@ const PART_DEF = {
   record: { w: 328, h: 380, color: '#0f766e', keep: true, items: [], btn: '記録する' },
   graph: { w: 328, h: 260, color: '#e07a00', rec: '', item: '', days: 7, kind: 'bar' },
   compare: { w: 328, h: 270, color: '#e07a00', v: null, la: 'あなた', lb: '平均', unit: '', low: false, mode: 'fixed', fixed: 10, rv: null, cv: null, rows: [], cols: [], table: [], note: '' },
+  shop: { w: 328, h: 480, color: '#6d4bc3', v: null, items: [] },
+  skin: { w: 180, h: 180, shop: '' },
   diag: { w: 328, h: 430, color: '#6d4bc3', qs: [], rs: [] }
 };
 /* しくみの部品：中身は横320で作り、部品の大きさに合わせて拡大・縮小する。低くできる限界（横320のとき） */
-const WIDGET_MIN = { quiz: 380, story: 300, timer: 200, record: 210, graph: 190, compare: 230, diag: 370 };
+const WIDGET_MIN = { quiz: 380, story: 300, timer: 200, record: 210, graph: 190, compare: 230, shop: 290, diag: 370 };
 function newPart(type) {
   const p = Object.assign({ id: uid(), type, x: 0, y: 0 }, clone(PART_DEF[type]));
   if (type === 'quiz') p.qs = [newQ()];
   if (type === 'story') p.scenes = [{ id: uid(), bg: null, ch: null, name: '', text: 'ここにお話を書こう。' }];
   if (type === 'record') { const a = uid() + 'a', b = uid() + 'b'; p.items = [{ id: a, name: 'ねた時刻', type: 'time' }, { id: b, name: '起きた時刻', type: 'time' }, { id: uid() + 'c', name: 'すいみん時間', type: 'diff', a, b }, { id: uid() + 'd', name: '朝ごはんを食べた', type: 'yn' }]; }
+  if (type === 'shop') p.items = [{ id: uid() + 'a', name: 'はじめの絵', img: null, price: 0 }, { id: uid() + 'b', name: '新しい絵', img: null, price: 5 }];
   if (type === 'diag') { p.rs = [{ id: uid() + 'a', name: 'タイプA', text: 'せつめいを書こう' }, { id: uid() + 'b', name: 'タイプB', text: 'せつめいを書こう' }]; p.qs = [{ q: 'しつもんを書こう', ch: [{ t: 'こたえ1', r: p.rs[0].id }, { t: 'こたえ2', r: p.rs[1].id }] }]; }
   return p;
 }
 const newQ = () => ({ q: '', img: null, ch: ['', '', ''], ans: 0, ex: '' });
+/* ショップの持ち物：0ポイントのものは最初から持っている。選んでいないときは、最初に持っているもの */
+function shopState(p, s) { const own = p.items.filter(i => !(i.price > 0) || (s && s.own || []).includes(i.id)), sel = own.find(i => s && i.id === s.sel) || own[0] || null; return { own: own.map(i => i.id), sel }; }
 /* 完成アプリの効果音（その場で合成。素材ファイルなし） */
 const SND = { c: null };
 function beep(kind) {

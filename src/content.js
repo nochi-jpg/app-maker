@@ -2,7 +2,7 @@
 function contentDialog(p) {
   const S = { i: 0, pg: 0 }, box = h('div', { class: 'dlg big' }), body = h('div', { class: 'cx' }); let m;
   const E = (fn, key) => mut(fn, key && p.id + 'd' + key), D = () => { body.replaceChildren(...CONTENT[p.type](p, S, E, D).flat(9).filter(Boolean)); fitAll(box); };
-  box.append(h('div', { class: 'dlg-t' }, { quiz: 'クイズの問題を作る', story: 'お話を作る', record: '記録の項目を決める', compare: 'くらべる中身を決める', diag: 'しんだんを作る' }[p.type]), body, h('div', { class: 'dlg-b' }, btn('check', 'できた', () => closeModal(m), 'pri')));
+  box.append(h('div', { class: 'dlg-t' }, { quiz: 'クイズの問題を作る', story: 'お話を作る', record: '記録の項目を決める', compare: 'くらべる中身を決める', diag: 'しんだんを作る', shop: 'ショップの品物を決める' }[p.type]), body, h('div', { class: 'dlg-b' }, btn('check', 'できた', () => closeModal(m), 'pri')));
   D(); m = openModal(box, () => { if (M.tab === 'page') { drawPhone(); drawProps(); drawLeft(); } }); return m;
 }
 /* 左の番号ボタン（1〜20）と、足す・消す・順番 */
@@ -32,6 +32,11 @@ const CONTENT = {
       it.type === 'num' ? sec('単位', field(it.unit, v => E(() => { it.unit = v; }, 'u' + S.i), { max: 4, ph: '分・回など' })) : it.type === 'sel' ? sec('選ぶもの（1行に1つ・8こまで）', field((it.opts || []).join('\n'), v => E(() => { it.opts = v.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 8); }, 'o' + S.i), { area: 1, max: 160 }))
         : it.type === 'diff' ? (times.length < 2 ? h('div', { class: 'nt' }, '先に「時刻」の項目を2つ作ってね。') : h('div', { class: 'two eq' }, sec('始まり', select(times, it.a, v => E(() => { it.a = v; }))), sec('終わり', select(times, it.b, v => E(() => { it.b = v; }))))) : null,
       it.type === 'diff' ? h('div', { class: 'nt' }, '自動で計算します。ねた時刻と起きた時刻から、すいみん時間が出せます。') : null)];
+  },
+  shop(p, S, E, D) {
+    const l = numbers(p.items, S, E, D, () => ({ id: uid() + 'i', name: '新しい絵', img: null, price: 5 }), 20, '品物'), it = p.items[S.i];
+    return [l, h('div', { class: 'cx-r' }, h('div', { class: 'two' }, sec('品物の名前', field(it.name, v => E(() => { it.name = v || '品物'; }, 'n' + S.i), { max: 12 })), picBtn(it, 'img', E, D, '絵')), sec('交換に必要なポイント（0にすると、最初から持っている）', field(it.price, v => E(() => { it.price = Math.max(0, v); }, 'p' + S.i), { num: 1, max: 6, label: '必要なポイント' })),
+      it.img && M.media[it.img] ? h('div', { class: 'sp-big' }, h('img', { src: M.media[it.img], alt: '' })) : h('div', { class: 'nt lg' }, '班の人がかいた絵を選ぼう。同じ大きさでかくと、着せかえたときにきれいにそろうよ。'))];
   },
   compare(p, S, E, D) {
     const vs = t => varOpts(t), ls = (a, ph, n) => field(a.join('\n'), v => E(() => { a.splice(0, 99, ...v.split('\n').map(s => s.trim()).filter(Boolean).slice(0, n)); }, ph), { area: 1, max: 120, done: D });
